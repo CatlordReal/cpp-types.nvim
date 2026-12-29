@@ -34,6 +34,7 @@ assert(not get('main.cpp'):find('#include "A.hpp"',1,true)); assert(not get('mai
 assert(get('main.cpp'):find('#include "B.hpp"',1,true)); assert(get('main.cpp'):find('#include "C.hpp"',1,true)); assert(get('main.cpp'):find('#include "D.hpp"',1,true))
 assert(get('C.hpp'):find('inline int other',1,true)); assert(get('D.hpp'):find('#define SENSOR',1,true))
 assert(get('conditional.cpp'):find('#include "A.hpp"',1,true)); assert(get('comment.cpp'):find('#include "A.hpp" // preserve this note',1,true));
+local _,count=get('main.cpp'):gsub('#include "Types.h"',''); assert(count==1);
 assert(get('B.hpp'):find('#ifndef B_HPP',1,true)); assert(not get('B.hpp'):find('#pragma once',1,true))
 assert(vim.system({'g++','-fsyntax-only',root..'/main.cpp'}):wait().code==0)
 vim.fn.delete(root,'rf'); print('dependency suggestions, selection, guarded forwarding cleanup and compiler PASS')

@@ -26,6 +26,10 @@ Press Tab after `:CppTypes ` or `:CppTypeMove ` to complete a type name from sav
 
 In the suggestions view, press Enter on individual candidates, `A` to select all, or `N` to clear the selection, then `a` to preview their dependency-ordered changes. A shared type need not have duplicates. Include cycles are reported for manual review, not automatically broken.
 
+![Shared type suggestions with both example types selected](docs/suggestions.png)
+
+![Reviewing the Types.h extraction and include changes before applying](docs/preview.png)
+
 The project is scanned from its Git root. An existing `Types.h` is preserved and appended to; otherwise the header is created. Review the diff, press `a` to apply or `q` to cancel. Original files are backed up before applying.
 
 Old headers remain available for compatibility. Unconditional includes of forwarding-only headers may be replaced with direct `Types.h` includes; guards, macros, function declarations, other includes and conditional references are retained. New and unguarded forwarding headers receive `#pragma once`; existing traditional guards remain intact.
