@@ -19,6 +19,7 @@ assert(vim.system({'g++','-fsyntax-only',root..'/main.cpp'}):wait().code==0)
 vim.cmd.edit(root..'/main.cpp'); m.setup()
 vim.cmd('CppTypesSuggest'); local b=vim.api.nvim_get_current_buf(); local rows=vim.api.nvim_buf_get_lines(b,0,-1,false)
 local marker={Machine=true,Route=true,Sensor=true,Single=true}; local maps={}; for _,map in ipairs(vim.api.nvim_buf_get_keymap(b,'n')) do maps[map.lhs]=map.callback end
+assert(maps.A and maps.N); maps.A(); assert(vim.api.nvim_buf_get_lines(b,2,3,false)[1]:match('Selected: '..#audit.suggestions..' / '..#audit.suggestions)); maps.N(); assert(vim.api.nvim_buf_get_lines(b,2,3,false)[1]:match('Selected: 0 /'))
 for row,line in ipairs(rows) do
   local n=line:match('^%[ %] (%w+)')
   if marker[n] then vim.api.nvim_win_set_cursor(0,{row,0}); maps['<CR>']() end
