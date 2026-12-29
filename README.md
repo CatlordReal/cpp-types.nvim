@@ -20,6 +20,8 @@ With [lazy.nvim](https://github.com/folke/lazy.nvim):
 | `:CppTypes Point Machine Route` | Move the specified types, including types defined only once. |
 | `:CppTypeMove` | Move the type under the cursor. |
 
+Press Tab after `:CppTypes ` or `:CppTypeMove ` to complete a type name from saved, supported definitions in the Git project. Add multiple types separated by spaces.
+
 The project is scanned from its Git root. An existing `Types.h` is preserved and appended to; otherwise the header is created. Review the diff, press `a` to apply or `q` to cancel. Original files are backed up before applying.
 
 Conflicting definitions and types with unsupported scopes or dependencies are skipped or rejected. The plugin cannot guarantee C++ semantic equivalence; review the changes and rebuild the project afterwards.

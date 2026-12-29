@@ -141,8 +141,8 @@ local function body_insert(f)
   local _,b=span(f.guard); local before=f.s:sub(1,b); local start=before:match('()\n[ \t]*#%s*endif[^\n]*\n?$'); if not start then fail('Cannot safely append inside Types.h include guard') end
   return start
 end
-function M.plan(root,names)
-  root=vim.fs.normalize(root); local fs,groups,unsupported={}, {}, {}; local headers={}
+local function scan(root)
+  local fs,groups,unsupported={}, {}, {}; local headers={}
   for _,p in ipairs(files(root)) do
     local s=read(p); if not s then fail('Cannot read '..p) end
     if s:find('\r\n',1,true) then fail('CRLF source not supported: '..p) end
@@ -151,6 +151,40 @@ function M.plan(root,names)
     for _,d in ipairs(f.defs) do groups[d.name]=groups[d.name] or {}; table.insert(groups[d.name],d) end
   end
   if #headers>1 then fail('Multiple Types.h files: choose a single shared header first.') end
+  return fs,groups,unsupported,headers
+end
+local function unsupported_reason(name,fs,groups,unsupported)
+  if unsupported[name] then return 'nested/conditional or ambiguous declaration' end
+  local g=groups[name]; local first=g[1]
+  for _,d in ipairs(g) do
+    if d.bad or not fs[d.path].valid or d.signature~=first.signature then return 'conflicting or unsupported definitions' end
+  end
+end
+
+-- Keep completion read-only and use the exact same Git/Tree-sitter discovery as the planner.
+-- Dependencies are not excluded here: the user may select them in the same command.
+function M.complete(arglead,cmdline,cursorpos)
+  local ok,result=pcall(function()
+    local root=vim.fs.root(0,{'.git'}); if not root then return {} end
+    local fs,groups,unsupported,headers=scan(vim.fs.normalize(root))
+    local before=cmdline:sub(1,math.max(0,cursorpos-#arglead))
+    local args=before:match('^%s*:?%s*%S+%s+(.*)$') or ''
+    -- If completing mid-command, skip the rest of the current token, but not later names.
+    local after=cmdline:sub(cursorpos+1):gsub('^%S+','')
+    local selected={}; for name in (args..' '..after):gmatch('%S+') do selected[name]=true end
+    local out={}
+    for name,defs in pairs(groups) do
+      local movable=false; for _,d in ipairs(defs) do if d.path~=headers[1] then movable=true; break end end
+      if movable and not selected[name] and name:sub(1,#arglead)==arglead and not unsupported_reason(name,fs,groups,unsupported) then
+        out[#out+1]=name
+      end
+    end
+    table.sort(out); return out
+  end)
+  return ok and result or {}
+end
+function M.plan(root,names)
+  root=vim.fs.normalize(root); local fs,groups,unsupported,headers=scan(root)
   local chosen,skipped={},{}; local explicit=names and #names>0
   if explicit then for _,name in ipairs(names) do if not groups[name] then fail('No supported definition of '..name) end; chosen[name]=true end
   else for name,g in pairs(groups) do if #g>1 then chosen[name]=true end end end
@@ -163,9 +197,7 @@ function M.plan(root,names)
   local existing={}; if fs[target] then for _,d in ipairs(fs[target].defs) do existing[d.name]=d end end
   local function reject(name,why) if explicit then fail(name..': '..why) end; skipped[#skipped+1]=name..': '..why; chosen[name]=nil end
   for name in pairs(vim.deepcopy(chosen)) do
-    local g=groups[name]; local first=g[1]; if unsupported[name] then reject(name,'nested/conditional or ambiguous declaration') else
-      for _,d in ipairs(g) do if d.bad or not fs[d.path].valid or d.signature~=first.signature then reject(name,'conflicting or unsupported definitions'); break end end
-    end
+    local why=unsupported_reason(name,fs,groups,unsupported); if why then reject(name,why) end
   end
   local changed=true; while changed do
     changed=false; for name in pairs(vim.deepcopy(chosen)) do
@@ -263,8 +295,8 @@ function M.setup(opts)
   opts=opts or {}
   if not vim.g.loaded_catlord_cpp_types then
     vim.g.loaded_catlord_cpp_types=true
-    vim.api.nvim_create_user_command('CppTypes',function(o) M.run(o.fargs) end,{nargs='*',desc='Preview shared C++ Types.h extraction'})
-    vim.api.nvim_create_user_command('CppTypeMove',function(o) M.run(#o.fargs>0 and o.fargs or {vim.fn.expand('<cword>')}) end,{nargs='*',desc='Move named C++ types into Types.h'})
+    vim.api.nvim_create_user_command('CppTypes',function(o) M.run(o.fargs) end,{nargs='*',complete=M.complete,desc='Preview shared C++ Types.h extraction'})
+    vim.api.nvim_create_user_command('CppTypeMove',function(o) M.run(#o.fargs>0 and o.fargs or {vim.fn.expand('<cword>')}) end,{nargs='*',complete=M.complete,desc='Move named C++ types into Types.h'})
   end
   if opts.keymaps then
     vim.keymap.set('n','<leader>rt','<cmd>CppTypes<cr>',{desc='Consolidate duplicate C++ types'})
